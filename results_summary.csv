@@ -1,0 +1,18 @@
+model,dataset,setting,task,n_train,n_test,micro_f1,macro_f1,weighted_f1,samples_f1,accuracy,macro_roc_auc,notes,time
+tfidf_lr,appen,thr0.5,multilabel,20962,2618,0.7224,0.4200,0.6959,0.574,,0.9064,C=8.0,2026-12-14T17:07:58
+tfidf_lr,appen,tuned_thr,multilabel,20962,2618,0.7306,0.5484,0.7473,0.5914,,0.9064,C=8.0; eşik val'de ayarlandı,2026-12-14T17:07:59
+tfidf_lr,appen_common,thr0.5,multilabel,20962,2618,0.8178,0.5370,0.7947,0.688,,0.9178,C=8.0,2026-12-14T17:08:15
+tfidf_lr,appen_common,tuned_thr,multilabel,20962,2618,0.8380,0.6804,0.8346,0.7134,,0.9178,C=8.0; eşik val'de ayarlandı,2026-12-14T17:08:15
+tfidf_lr,turkish,zeroshot_from_appen_thr0.5,multilabel,20962,1199,0.5692,0.0982,0.4057,0.5051,,0.4936,C=8.0; eğitim: appen_common; eşik appen_common val'inde ayarlandı,2026-12-14T17:08:15
+tfidf_lr,turkish,zeroshot_from_appen_tuned_thr,multilabel,20962,1199,0.5808,0.0997,0.4120,0.5209,,0.4936,C=8.0; eğitim: appen_common; eşik appen_common val'inde ayarlandı,2026-12-14T17:08:15
+tfidf_lr,turkish,tr_n100_thr0.5,multilabel,100,1199,0.7858,0.2413,0.7115,0.6947,,0.8428,C=2.0,2026-12-14T17:08:25
+tfidf_lr,turkish,tr_n100_tuned_thr,multilabel,100,1199,0.8185,0.4622,0.8121,0.7385,,0.8428,C=2.0; eşik val'de ayarlandı,2026-12-14T17:08:25
+tfidf_lr,turkish,tr_n500_thr0.5,multilabel,500,1199,0.8689,0.4023,0.8335,0.7577,,0.9365,C=8.0,2026-12-14T17:08:28
+tfidf_lr,turkish,tr_n500_tuned_thr,multilabel,500,1199,0.8686,0.6128,0.8733,0.7655,,0.9365,C=8.0; eşik val'de ayarlandı,2026-12-14T17:08:28
+tfidf_lr,turkish,tr_nall_thr0.5,multilabel,5595,1199,0.9330,0.6690,0.9231,0.7925,,0.9896,C=2.0,2026-12-14T17:08:38
+tfidf_lr,turkish,tr_nall_tuned_thr,multilabel,5595,1199,0.9390,0.8286,0.9394,0.7946,,0.9896,C=2.0; eşik val'de ayarlandı,2026-12-14T17:08:38
+tfidf_lr,humaid,in_domain,multiclass,53281,15088,0.7479,0.7208,0.7455,,0.7478791092258749,,C=2.0,2026-12-14T17:09:30
+tfidf_lr,humaid,loeo_earthquake,multiclass,47031,1773,0.7383,0.6659,0.7556,,0.7382966723068246,,C=2.0,2026-12-14T17:10:13
+tfidf_lr,humaid,loeo_fire,multiclass,45628,2167,0.7305,0.6564,0.7336,,0.7305029995385325,,C=2.0,2026-12-14T17:10:55
+tfidf_lr,humaid,loeo_flood,multiclass,45564,2186,0.6720,0.5761,0.6819,,0.672003659652333,,C=2.0,2026-12-14T17:11:39
+tfidf_lr,humaid,loeo_hurricane,multiclass,21620,8962,0.6529,0.6323,0.6383,,0.6528676634679759,,C=8.0,2026-12-14T17:11:58
