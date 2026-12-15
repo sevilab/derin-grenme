@@ -8,7 +8,8 @@ pyarrow>=14
 huggingface_hub>=0.20
 matplotlib>=3.7
 seaborn>=0.12
-# Sonraki adımlar (TextCNN/BiLSTM yerelde, BERT/XLM-R Colab'da)
-# torch
+# Derin öğrenme modelleri (Colab'da zaten kurulu)
+torch>=2.0
+# Sonraki adımlar
 # transformers datasets evaluate accelerate
 # gradio
