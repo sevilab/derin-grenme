@@ -1,0 +1,157 @@
+# Proje: Derin Öğrenme ile Afet Mesajlarının Yardım Kategorilerine Göre Sınıflandırılması
+
+Derin öğrenme dersi dönem projesi (iki kişilik ekip). Amaç: afet sırasında yazılan bir mesajın hangi
+yardım kategorisine girdiğini (su, yiyecek, barınak, tıbbi yardım, arama-kurtarma vb.) otomatik bulan
+modeller geliştirmek, karşılaştırmak ve sonunda mesajı yazınca kategoriyi + güven skorunu gösteren bir
+uygulama yapmak.
+
+## Ödev şartları (hocanın istekleri)
+1. **En az 4 derin öğrenme algoritması** kullanılacak (TF-IDF + lojistik regresyon taban model, DL sayılmaz).
+2. **Bir tane kendi CNN ağımızı** sıfırdan tasarlayacağız (hazır model değil, katmanları biz kuruyoruz).
+3. Veri seti bulunup üzerinde çalışılacak.
+4. **Literatürde bulunmamış bir nokta** eklenecek (karmaşık olmak zorunda değil).
+
+## Planlanan modeller
+| # | Model | Veri | Not |
+|---|---|---|---|
+| 0 | TF-IDF + Lojistik Regresyon | Appen, HumAID | Taban model (DL değil, karşılaştırma için) |
+| 1 | **Kendi TextCNN ağımız** | Appen, HumAID | PyTorch'ta sıfırdan; paralel kernel boyutları (2,3,4,5), max-pool, dropout, sigmoid çıkış. Küçük ablasyon (tek kernel vs çoklu kernel) |
+| 2 | BiLSTM | Appen, HumAID | |
+| 3 | CNN-BiLSTM hibrit | Appen | |
+| 4 | DistilBERT (veya bert-base-uncased) | Appen, HumAID | İnce ayar |
+| 5 | XLM-RoBERTa (xlm-roberta-base) | Appen -> Türkçe | Çok dilli aktarım |
+
+## Bulunmamış nokta (katkımız)
+**İngilizce afet verisiyle (Appen) eğitilen XLM-R modelinin, hiç Türkçe örnek görmeden 2023 Kahramanmaraş
+depremi Türkçe mesajlarındaki yardım ihtiyaçlarını ne kadar doğru bulduğu.**
+- Appen kategorileri ile Türkçe setin kategorileri 8 ortak yardım sınıfında birleştirildi (aşağıdaki tablo).
+- Önce zero-shot test, sonra 100 / 500 / tüm Türkçe örneklerle ince ayar -> öğrenme eğrisi.
+- Küçük ek: uygulamada "emin değilim" eşiği (güven düşükse insan incelemesine yönlendir).
+
+## Ortam
+- Python 3.10/3.11, VS Code + Claude Code ile kodlama, GitHub'da paylaşım (ekip arkadaşında Claude Code yok,
+  kodlar repodan çekilip çalıştırılabilir olmalı).
+- Tüm derin öğrenme modelleri (TextCNN, LSTM, BERT, XLM-R) Google Colab'da (T4 GPU) eğitilir; yerelde yalnızca taban model.
+  Kod GitHub'dan (`derin-grenme` reposu) Colab'a çekilir, sonuçlar ve modeller Drive'daki `afet_projesi/` klasörüne kaydedilir.
+- Kullanıcı "yap" demeden sonraki yol haritası adımına geçilmez.
+- Kütüphaneler: pandas, scikit-learn, iterative-stratification, torch, transformers, datasets, evaluate,
+  accelerate, matplotlib, seaborn, gradio.
+- Sabit tohum: `SEED = 42`.
+- Bu bilgisayarda `python` komutu PATH'te yok; proje sanal ortamı `.venv` (Python 3.11) kullanılır:
+  `.\.venv\Scripts\python.exe -m src.baseline_tfidf`. Kurulum: `py -3.11 -m venv .venv` + `pip install -r requirements.txt`.
+- `src/` içindeki betikler proje kökünden modül olarak çalıştırılır (`python -m src.<betik>`).
+- Kod tercihi: her adımda **tam, çalışır halde dosyalar** (kısmi diff değil), adım adım ilerleme.
+
+## Klasör yapısı
+```
+download_data.py      # HF'den 4 veri setini indirir -> data/raw
+prepare_data.py       # temizlik + bölme -> data/processed
+data/raw/             # ham CSV'ler
+data/processed/       # modellere hazır veriler
+notebooks/  src/  models/  app/  reports/   # sonraki adımlarda doldurulacak
+```
+
+## Veri setleri ve kararlar
+| Veri seti | Kaynak (Hugging Face) | Kullanım |
+|---|---|---|
+| Appen Disaster Response Messages | community-datasets/disaster_response_messages | **Ana set**, çok etiketli |
+| HumAID (event-type) | QCRI/HumAID-event-type (earthquake/fire/flood/hurricane) | Afet türleri arası genelleme |
+| Türkçe deprem-ml intent | deprem-private/intent_train_v13_anonymized | Türkçe test / aktarım (katkımız) |
+| CrisisBench (humanitarian) | QCRI/CrisisBench-all-lang | İndirildi, **ana deneylerden çıkarıldı** |
+| ctoraman/deprem-tweet-dataset | (avaapm/deprem) | **Kullanılmıyor**: sadece tweet ID var, metin yok |
+
+**CrisisBench neden çıkarıldı:** 141.533 tweetin 7.425'i Appen ile birebir aynı (drd-figureeight kaynağı);
+etiketlerin %69'u not_humanitarian/other_relevant_information; su/yiyecek gibi ihtiyaç sınıfları yok;
+Boston bombalaması gibi doğal afet olmayan olaylar içeriyor. HumAID aynı soruyu daha temiz cevaplıyor.
+Raporda "incelendi, neden kullanılmadı" olarak anlatılacak; zaman kalırsa ek deney.
+
+### Veri kusurları ve uygulanan temizlik (prepare_data.py)
+**Appen** (ham 26.248 mesaj; train/val/test hazır bölünmüş):
+- `related=2` (193 satır, "belki") -> 1 yapıldı.
+- `PII`, `child_alone` (hiç pozitif yok) ve `offer` (119 pozitifin tamamı test setinde, train'de 0) çıkarıldı -> **34 etiket**.
+- Boş/tekrar eden mesajlar silindi; val/test ile çakışan 15 mesaj train'den çıkarıldı (sızıntı önleme).
+- Metinlerin yarısı haber türünde (news 13.068, direct 10.782, social 2.398).
+- Uzunluk: ortanca 21 kelime, en fazla 1.686 -> CNN/LSTM için max_len 64 token, BERT için 128.
+- Seyrek etiketler (shops 99, tools 140 vb. train'de) makro-F1'i düşürür, raporda belirtilecek.
+
+**HumAID** (76.484 tweet): tekrar yok. `missing_or_found_people` deprem alt kümesinde hiç yok ve diğerlerinde
+çok az -> çıkarıldı, **9 ortak sınıf**. Kasırga verisi (~45 bin) diğer üç türün toplamından büyük.
+Deney düzeni: "birini dışarıda bırak" (3 afet türüyle eğit, 4.'sünde test et, her tür için tekrarla).
+
+**Türkçe deprem-ml** (ham 8.112 mesaj, sadece train bölümü vardı):
+- Çok etiketli liste CSV'ye numpy formatında yazılmış (`"['Barınma' 'Isinma']"`, virgülsüz) -> regex ile ayrıştırılıyor
+  (`re.findall(r"'([^']+)'", s)`). `ast.literal_eval` KULLANMA, etiketleri birleştirip bozuyor.
+- Kişisel veri: 3.484 mesajda cep telefonu vardı -> `[TEL]` ile maskelendi (sonrasında 0). İsimler zaten `[MASK]`.
+- Tuvalet (33) ve Cenaze (16) çok az -> çıkarıldı. "Alakasız" başka etiketle birlikteyse Alakasız silindi.
+- Tekrarlar silindi -> 7.993 mesaj.
+- Test seti sadece etiket güveni 1.0 olan mesajlardan; bölme MultilabelStratifiedShuffleSplit ile (%70/%15/%15).
+
+### Ortak yardım sınıfları (Appen <-> Türkçe eşlemesi)
+| Ortak sınıf | Appen sütunları | Türkçe etiketler |
+|---|---|---|
+| arama_kurtarma | search_and_rescue | Enkaz Kaldirma, Arama Ekipmani |
+| barinma | shelter | Barınma, Isinma (Appen'deki `cold` hava durumu etiketi olduğu için kullanılmadı) |
+| gida | food | Yemek |
+| su | water | Su |
+| giysi | clothing | Giysi |
+| saglik | medical_help, medical_products | Saglik |
+| elektrik | electricity | Elektrik Kaynagi |
+| ulasim | transport | Lojistik |
+| ilgili (ikili) | related | Alakasız değilse 1 |
+
+## data/processed çıktıları
+| Dosya | Sütunlar | Train / Val / Test |
+|---|---|---|
+| appen/{train,val,test}.csv | text, genre, 34 etiket (0/1) | 20.962 / 2.566 / 2.618 |
+| appen_common/{train,val,test}.csv | text, 8 ortak sınıf, ilgili | 20.962 / 2.566 / 2.618 |
+| humaid/{earthquake,fire,flood,hurricane}/{train,val,test}.csv | text, label (9 sınıf, string) | toplam 53.281 / 7.757 / 15.088 |
+| turkish/{train,val,test}.csv | text, 10 Türkçe etiket, 8 ortak sınıf, ilgili, min_conf | 5.595 / 1.199 / 1.199 |
+| labels.json | tüm etiket listeleri ve eşlemeler | |
+| summary.txt | özet istatistikler (rapora girecek) | |
+
+Türkçe orijinal etiket sütunları: enkaz_kaldirma, arama_ekipmani, barinma_tr, isinma, yemek, su_tr, giysi_tr,
+saglik_tr, elektrik_kaynagi, lojistik.
+
+## Ortak kod (src/)
+- `src/data.py`: `load_multilabel("appen" | "appen_common" | "turkish")`, `load_humaid(test_event)`, `subsample(split, n)`.
+  Türkçe varsayılan etiketleri 8 ortak + ilgili (Appen ile aynı sıra); orijinal 10 etiket için `labels=TR_NATIVE`.
+- `src/evaluate.py`: `tune_thresholds` (her etiket için val'de F1'i en büyük eşik), `multilabel_report`,
+  `multiclass_report`, `save_results(res, model, dataset, setting, ...)`. Makro-F1 yalnızca testte pozitifi olan etiketler üzerinden.
+  Çıktılar: `reports/results_summary.csv` (her koşu tek satır; aynı model+veri+ayar tekrar koşulunca güncellenir),
+  `reports/results/*.json` (etiket bazlı), `reports/preds/*.npy` (test olasılıkları).
+- Her yeni model bu iki dosyayı kullanmalı; setting adları: `thr0.5`, `tuned_thr`, `tr_n{100,500,all}_...`,
+  `zeroshot_from_appen_...`, `in_domain`, `loeo_{olay}`.
+
+- `src/train_utils.py`: sıfırdan eğitilen PyTorch modellerinin ortak kodu (`Vocab`, `train_model` erken durdurmalı, `predict_proba`).
+  BiLSTM ve CNN-BiLSTM de bunu kullanmalı. En iyi epoch val'e göre seçilir (Appen: makro ortalama kesinlik, HumAID: makro-F1).
+- `src/textcnn.py`: kendi TextCNN ağımız; `--exp appen | ablation | humaid`. Ablasyonda toplam filtre sayısı sabit (400), 3 tohum
+  -> `reports/textcnn_ablation.csv`. Notebook: `notebooks/03_textcnn_colab.ipynb`.
+
+## Taban model sonuçları (TF-IDF + LR, test seti)
+| Deney | mikro-F1 | makro-F1 |
+|---|---|---|
+| Appen 34 etiket (ayarlı eşik) | 0,731 | 0,548 |
+| Appen ortak 8+ilgili (ayarlı eşik) | 0,838 | 0,680 |
+| Appen -> Türkçe zero-shot (ayarlı eşik) | 0,581 | **0,100** (mikro sadece `ilgili`den geliyor) |
+| Türkçe içi, n=100 / 500 / tümü (ayarlı eşik) | 0,819 / 0,869 / 0,939 | 0,462 / 0,613 / 0,829 |
+| HumAID afet içi (9 sınıf) | acc 0,748 | 0,721 |
+| HumAID LOEO deprem / yangın / sel / kasırga | acc 0,738 / 0,731 / 0,672 / 0,653 | 0,666 / 0,656 / 0,576 / 0,632 |
+
+Yorum: sözcük tabanlı model diller arası aktarım yapamıyor (zero-shot makro-F1 ≈ 0,10) -> XLM-R'ın aşması gereken alt sınır.
+Afet türü eğitimde yokken makro-F1 1,6-8,5 puan düşüyor (aynı afetin testinde, afet içi -> LOEO):
+kasırga 0,717 -> 0,632 (-8,5), deprem 0,729 -> 0,666 (-6,3), sel 0,616 -> 0,576 (-4,0), yangın 0,672 -> 0,656 (-1,6).
+En çok düşen kasırga, en düşük skorlu olan sel. Kasırga verinin yarısından fazlası olduğu için LOEO'da eğitim verisi de
+çok azalıyor; düşüşün tamamı afet türü farkına bağlanamaz.
+
+## Yol haritası
+1. ✅ Veri indirme (download_data.py) ve hazırlık (prepare_data.py)
+2. ✅ Taban model (`src/baseline_tfidf.py`) + ortak veri/değerlendirme kodu (`src/data.py`, `src/evaluate.py`)
+3. ⏳ Kendi TextCNN ağımız (Appen + HumAID), ablasyon: kod ve notebook hazır, **Colab'da eğitim ve sonuçlar bekleniyor**
+4. BiLSTM ve CNN-BiLSTM
+5. DistilBERT: Appen + HumAID afet türleri arası deney (Colab)
+6. XLM-R: İngilizce -> Türkçe zero-shot + öğrenme eğrisi (Colab) — katkımız
+7. Gradio uygulaması (kategori + güven skoru + "emin değilim" eşiği), rapor ve sunum
+
+## Lisans / etik notu
+Tüm setler araştırma amaçlı, ticari olmayan lisanslı (CC BY-NC-SA / CC BY-NC); Türkçe setin lisansı belirtilmemiş.
+Raporda kaynaklar belirtilecek. Rapor ve sunumda ham Türkçe mesaj gösterilirken adres/kişisel bilgi maskelenecek.
