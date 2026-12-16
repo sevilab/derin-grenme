@@ -37,15 +37,16 @@ def tokenize(text):
 class Vocab:
     """Yalnızca train metinlerinden kurulur (val/test kelimeleri sızmasın)."""
 
-    def __init__(self, itos):
+    def __init__(self, itos, counts=None):
         self.itos = list(itos)
+        self.counts = counts            # kelime -> train'deki sayısı (GloVe kapsamasını ölçmek için)
         self.stoi = {w: i for i, w in enumerate(self.itos)}
 
     @classmethod
     def build(cls, texts, min_freq=2, max_size=30000):
         counts = Counter(t for text in texts for t in tokenize(text))
         words = [w for w, c in counts.most_common(max_size) if c >= min_freq]
-        return cls(["<pad>", "<unk>"] + words)
+        return cls(["<pad>", "<unk>"] + words, counts)
 
     def __len__(self):
         return len(self.itos)

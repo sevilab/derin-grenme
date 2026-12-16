@@ -126,6 +126,9 @@ saglik_tr, elektrik_kaynagi, lojistik.
   BiLSTM ve CNN-BiLSTM de bunu kullanmalı. En iyi epoch val'e göre seçilir (Appen: makro ortalama kesinlik, HumAID: makro-F1).
 - `src/textcnn.py`: kendi TextCNN ağımız; `--exp appen | ablation | humaid`. Ablasyonda toplam filtre sayısı sabit (400), 3 tohum
   -> `reports/textcnn_ablation.csv`. Notebook: `notebooks/03_textcnn_colab.ipynb`.
+  `--emb glove`: Embedding GloVe Twitter 200d ile başlar (eğitimde güncellenir), sonuçlar `textcnn_glove` model adıyla kaydedilir.
+  Katmanlar, tohum ve eğitim ayarları rastgele sürümle aynı. Notebook: `notebooks/03b_textcnn_glove_colab.ipynb`.
+- `src/embeddings.py`: GloVe indirme (795 MB, `data/embeddings/`, repoya girmez) ve kelime dağarcığına eşleme (`glove_matrix`).
 
 ## Taban model sonuçları (TF-IDF + LR, test seti)
 | Deney | mikro-F1 | makro-F1 |
@@ -143,10 +146,26 @@ kasırga 0,717 -> 0,632 (-8,5), deprem 0,729 -> 0,666 (-6,3), sel 0,616 -> 0,576
 En çok düşen kasırga, en düşük skorlu olan sel. Kasırga verinin yarısından fazlası olduğu için LOEO'da eğitim verisi de
 çok azalıyor; düşüşün tamamı afet türü farkına bağlanamaz.
 
+## TextCNN sonuçları (Colab T4, test seti; rastgele başlayan kelime vektörleri)
+| Deney | TextCNN mikro / makro-F1 | TF-IDF+LR mikro / makro-F1 |
+|---|---|---|
+| Appen 34 etiket (ayarlı eşik, tohum 42) | 0,683 / 0,471 | 0,731 / 0,548 |
+| HumAID afet içi | 0,742 / 0,715 | 0,748 / 0,721 |
+| HumAID LOEO deprem | 0,728 / 0,653 | 0,738 / 0,667 |
+| HumAID LOEO yangın | 0,720 / 0,642 | 0,734 / 0,664 |
+| HumAID LOEO sel | 0,640 / 0,562 | 0,671 / 0,574 |
+| HumAID LOEO kasırga | 0,641 / 0,618 | 0,653 / 0,632 |
+
+Ablasyon (Appen, toplam 400 filtre, 3 tohum, makro-F1 ort ± std): k=2 0,500 ± 0,011; k=3 0,484 ± 0,009; k=4 0,462 ± 0,006;
+k=5 0,450 ± 0,011; 2+3+4+5 0,486 ± 0,011. Çoklu kernel en iyi tek kernelden iyi DEĞİL; kısa kernel daha iyi.
+TextCNN taban modeli hiçbir deneyde geçemedi. Ablasyon skorları test setinden: kernel seçimi buna bakarak yapılmamalı, val kullanılmalı.
+
 ## Yol haritası
 1. ✅ Veri indirme (download_data.py) ve hazırlık (prepare_data.py)
 2. ✅ Taban model (`src/baseline_tfidf.py`) + ortak veri/değerlendirme kodu (`src/data.py`, `src/evaluate.py`)
-3. ⏳ Kendi TextCNN ağımız (Appen + HumAID), ablasyon: kod ve notebook hazır, **Colab'da eğitim ve sonuçlar bekleniyor**
+3. ✅ Kendi TextCNN ağımız (Appen + HumAID), ablasyon: Colab'da eğitildi
+   - 3b. TextCNN + GloVe: kod ve notebook hazır, **Colab'da henüz eğitilmedi**. Önce yalnızca Appen; BiLSTM / CNN-BiLSTM'de
+     GloVe kullanılıp kullanılmayacağına buradaki **val** skoruna göre karar verilecek (kullanılırsa hepsinde kullanılmalı).
 4. BiLSTM ve CNN-BiLSTM
 5. DistilBERT: Appen + HumAID afet türleri arası deney (Colab)
 6. XLM-R: İngilizce -> Türkçe zero-shot + öğrenme eğrisi (Colab) — katkımız
