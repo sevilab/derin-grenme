@@ -136,6 +136,11 @@ saglik_tr, elektrik_kaynagi, lojistik.
   -> `reports/textcnn_ablation.csv`. Notebook: `notebooks/03_textcnn_colab.ipynb`.
   `--emb glove`: Embedding GloVe Twitter 200d ile başlar (eğitimde güncellenir), sonuçlar `textcnn_glove` model adıyla kaydedilir.
   Katmanlar, tohum ve eğitim ayarları rastgele sürümle aynı. Notebook: `notebooks/03b_textcnn_glove_colab.ipynb`.
+- `src/bilstm.py`: BiLSTM ve CNN-BiLSTM (`--model bilstm | cnn_bilstm`, `--exp appen | humaid`). GloVe ile başlar
+  (`--emb random` yalnızca test için, `_random` ekiyle kaydedilir). BiLSTM: Embedding -> BiLSTM(2x128, paketlenmiş, dolgu okunmaz)
+  -> dolgu hariç max-pool -> Linear. CNN-BiLSTM: araya Conv1d(128 filtre, kernel 3) girer; kernel 3 literatürden seçildi
+  (ablasyondaki k=2 üstünlüğü test setinden geldiği için kullanılmadı). Eğitim ayarları TextCNN ile aynı.
+  Notebook: `notebooks/04_bilstm_colab.ipynb` (`BRANCH` ayarı: kod `main`'e birleşene kadar `meltem`).
 - `src/embeddings.py`: GloVe indirme (795 MB, `data/embeddings/`, repoya girmez) ve kelime dağarcığına eşleme (`glove_matrix`).
 
 ## Taban model sonuçları (TF-IDF + LR, test seti)
@@ -191,7 +196,8 @@ HumAID + GloVe henüz koşulmadı (karar için gerekli değil; tablo tamamlığ�
 2. ✅ Taban model (`src/baseline_tfidf.py`) + ortak veri/değerlendirme kodu (`src/data.py`, `src/evaluate.py`)
 3. ✅ Kendi TextCNN ağımız (Appen + HumAID), ablasyon: Colab'da eğitildi
    - 3b. ✅ TextCNN + GloVe (Appen) Colab'da eğitildi: val'de daha iyi -> **GloVe tüm sıfırdan modellerde kullanılacak**.
-4. BiLSTM ve CNN-BiLSTM
+4. BiLSTM ve CNN-BiLSTM: kod ve notebook hazır (Mac'te hızlı testten geçti), **Colab'da henüz eğitilmedi**.
+   Plan: ikisi de Appen; BiLSTM ayrıca HumAID.
 5. DistilBERT: Appen + HumAID afet türleri arası deney (Colab)
 6. XLM-R: İngilizce -> Türkçe zero-shot + öğrenme eğrisi (Colab) — katkımız
 7. Gradio uygulaması (kategori + güven skoru + "emin değilim" eşiği), rapor ve sunum
