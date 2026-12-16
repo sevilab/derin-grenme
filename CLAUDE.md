@@ -141,6 +141,12 @@ saglik_tr, elektrik_kaynagi, lojistik.
   -> dolgu hariç max-pool -> Linear. CNN-BiLSTM: araya Conv1d(128 filtre, kernel 3) girer; kernel 3 literatürden seçildi
   (ablasyondaki k=2 üstünlüğü test setinden geldiği için kullanılmadı). Eğitim ayarları TextCNN ile aynı.
   Notebook: `notebooks/04_bilstm_colab.ipynb` (`BRANCH` ayarı: kod `main`'e birleşene kadar `meltem`).
+- `src/transformer.py`: önceden eğitilmiş transformer ince ayarı (`--model distilbert`; XLM-R 6. adımda buraya eklenecek).
+  Kendi eğitim döngüsü (Trainer yok): AdamW lr 5e-5, %10 ısınma + doğrusal azalma, batch 32, max_len 128, en fazla 4 epoch,
+  sabır 2, fp16, dinamik dolgu; en iyi epoch `train_utils.val_score` ile (sıfırdan modellerle aynı ölçüt).
+  HumAID'de `--test-event in_domain|earthquake|...` tek ayar çalıştırır (Colab oturumu koparsa kaldığı yerden).
+  Model `models/distilbert_appen/` (save_pretrained + `labels_thresholds.json`). Notebook: `notebooks/05_distilbert_colab.ipynb`.
+  transformers 4.x (Colab) ve 5.x (Mac) ile çalışır; sürüme özel API kullanılmadı.
 - `src/embeddings.py`: GloVe indirme (795 MB, `data/embeddings/`, repoya girmez) ve kelime dağarcığına eşleme (`glove_matrix`).
 
 ## Taban model sonuçları (TF-IDF + LR, test seti)
@@ -191,14 +197,49 @@ En çok kazanan: other_weather, fire, transport, military (+0,15-0,17). Düşenl
 `search_and_rescue` Türkçe aktarımda ortak sınıf (arama_kurtarma) olduğu için bu düşüş XLM-R aşamasında akılda tutulmalı.
 HumAID + GloVe henüz koşulmadı (karar için gerekli değil; tablo tamamlığı için istenirse koşulur).
 
+## BiLSTM ve CNN-BiLSTM sonuçları (Adım 4, Colab T4, Appen 34 etiket, GloVe, tohum 42)
+| Model | val makro kesinlik (epoch) | parametre | test mikro / makro-F1, eşik 0,5 | test mikro / makro-F1, ayarlı eşik |
+|---|---|---|---|---|
+| TF-IDF + LR | — | — | 0,722 / 0,419 | **0,731 / 0,548** |
+| TextCNN (rastgele) | 0,415 (12/15) | 3,28 M | 0,721 / 0,423 | 0,688 / 0,487 |
+| **TextCNN + GloVe** | **0,466** (7/10) | 3,28 M | **0,756 / 0,465** | 0,718 / 0,525 |
+| BiLSTM + GloVe | 0,445 (12/15) | 3,33 M | 0,743 / 0,437 | 0,715 / 0,495 |
+| CNN-BiLSTM + GloVe | 0,434 (**20/20**) | 3,33 M | 0,732 / 0,412 | 0,708 / 0,485 |
+
+- Sıfırdan modeller arasında en iyisi val'de de testte de TextCNN + GloVe. Sıralı okuma (LSTM) ve hibrit katkı sağlamadı:
+  mesajlar kısa ve anahtar kelimeye dayalı (food, water, earthquake); 2-5 kelimelik kalıplar yetiyor, ~21 bin örnek
+  3,3 M parametreli LSTM için az.
+- Taban modelle fark tamamen seyrek etiketlerden geliyor (ayarlı eşik, etiket F1 ortalaması):
+  testte >=100 pozitifli 18 etiket: TF-IDF 0,669, TextCNN+GloVe **0,684**, BiLSTM 0,669, CNN-BiLSTM 0,657;
+  <100 pozitifli 16 etiket: TF-IDF **0,412**, TextCNN+GloVe 0,346, BiLSTM 0,300, CNN-BiLSTM 0,291
+  (<30 pozitifli 8 etikette TF-IDF 0,303, BiLSTM 0,126). Yani DL modelleri sık etiketlerde tabana eşit/üstün,
+  az örnekli etiketleri (missing_people, hospitals, aid_centers, search_and_rescue) öğrenemiyor. Bu etiketlerde test
+  pozitifi 11-27; tek tohumla gürültülü.
+- CNN-BiLSTM 20 epoch'un sonuna kadar iyileşmeye devam etti (erken durdurma tetiklenmedi) -> yakınsamamış olabilir.
+  `--epochs 40` ile yeniden koşmak adil: diğer modeller sabır=3 ile 20'den önce durdu, üst sınır onları etkilemezdi.
+- Ortak Türkçe sınıflarla ilgili: search_and_rescue tüm DL modellerinde zayıf (0,18-0,28; TF-IDF 0,48).
+
+### BiLSTM + GloVe, HumAID (9 sınıf, test)
+| Ayar | BiLSTM acc / makro-F1 | TF-IDF+LR acc / makro-F1 | makro-F1 farkı |
+|---|---|---|---|
+| Afet içi | 0,765 / 0,740 | 0,748 / 0,721 | +1,9 |
+| LOEO deprem | 0,803 / 0,718 | 0,738 / 0,667 | +5,1 |
+| LOEO yangın | 0,767 / 0,703 | 0,734 / 0,664 | +3,9 |
+| LOEO sel | 0,692 / 0,627 | 0,671 / 0,574 | +5,3 |
+| LOEO kasırga | 0,697 / 0,672 | 0,653 / 0,632 | +4,0 |
+
+**Tabanı tüm ayarlarda geçen ilk model.** Avantaj, afet türü eğitimde yokken (LOEO, +3,9-5,3) afet içinden (+1,9) büyük:
+GloVe + sıralı okuma, görülmemiş afetin kelimelerine TF-IDF'ten iyi genelliyor. Appen'in tersine HumAID'de LSTM işe
+yarıyor: tek etiketli, sınıf başına çok örnek (53 bin), tweet dili GloVe Twitter ile uyumlu, seyrek etiket sorunu yok.
+
 ## Yol haritası
 1. ✅ Veri indirme (download_data.py) ve hazırlık (prepare_data.py)
 2. ✅ Taban model (`src/baseline_tfidf.py`) + ortak veri/değerlendirme kodu (`src/data.py`, `src/evaluate.py`)
 3. ✅ Kendi TextCNN ağımız (Appen + HumAID), ablasyon: Colab'da eğitildi
    - 3b. ✅ TextCNN + GloVe (Appen) Colab'da eğitildi: val'de daha iyi -> **GloVe tüm sıfırdan modellerde kullanılacak**.
-4. BiLSTM ve CNN-BiLSTM: kod ve notebook hazır (Mac'te hızlı testten geçti), **Colab'da henüz eğitilmedi**.
-   Plan: ikisi de Appen; BiLSTM ayrıca HumAID.
-5. DistilBERT: Appen + HumAID afet türleri arası deney (Colab)
+4. ✅ BiLSTM ve CNN-BiLSTM (Appen) + BiLSTM HumAID: Colab'da eğitildi. İsteğe bağlı: CNN-BiLSTM `--epochs 40`.
+5. DistilBERT: Appen + HumAID afet türleri arası deney (Colab): kod ve notebook hazır (Mac'te hızlı testten geçti),
+   **Colab'da henüz eğitilmedi**.
 6. XLM-R: İngilizce -> Türkçe zero-shot + öğrenme eğrisi (Colab) — katkımız
 7. Gradio uygulaması (kategori + güven skoru + "emin değilim" eşiği), rapor ve sunum
 
