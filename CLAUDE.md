@@ -262,6 +262,35 @@ Etiket F1 ortalaması, testteki pozitif sayısına göre (ayarlı eşik):
 - search_and_rescue: DistilBERT 0,362 (diğer DL modelleri 0,18-0,28, TF-IDF 0,478). Türkçe ortak sınıf arama_kurtarma'ya denk geliyor.
 - HumAID DistilBERT henüz koşulmadı (notebook 7-8. bölüm).
 
+## XLM-R sonuçları: İngilizce -> Türkçe aktarım (Adım 6, katkımız; Colab T4, tohum 42, 8 ortak + ilgili)
+Kaynak dilde (Appen ortak, İngilizce test, ayarlı eşik): XLM-R mikro/makro-F1 0,859 / 0,725; TF-IDF 0,839 / 0,683.
+
+Türkçe test, makro-F1 (ayarlı eşik) [makro ROC-AUC]:
+| Türkçe eğitim örneği | TF-IDF + LR | XLM-R (yalnızca TR) | **XLM-R (EN -> TR)** |
+|---|---|---|---|
+| 0 (zero-shot) | 0,100 [0,494] | — | **0,301** [0,744] |
+| 100 | 0,462 [0,843] | 0,266 [0,624] | **0,585** [0,856] |
+| 500 | 0,613 [0,937] | 0,409 [0,758] | **0,674** [0,931] |
+| tümü (5.595) | 0,829 [0,990] | 0,626 [0,965] | **0,891** [0,995] |
+Mikro-F1 (ayarlı eşik): TF-IDF 0,581 / 0,819 / 0,869 / 0,939; XLM-R TR — / 0,403 / 0,712 / 0,892;
+EN->TR 0,623 / 0,844 / 0,895 / 0,962. Grafik: `reports/figures/learning_curve_tr.png` (Drive).
+
+Bulgular:
+1. **Zero-shot aktarım var ama tek başına yetmiyor:** makro-F1 0,30 (TF-IDF'in 3 katı), ROC-AUC 0,74 (TF-IDF 0,49 = rastgele).
+   İyi aktarılan: su 0,50, gida 0,48, saglik 0,37, ilgili 0,91. **arama_kurtarma 0,04** (testte 607 pozitif, en büyük sınıf):
+   Appen'de search_and_rescue seyrek (İngilizce testte bile zayıf) ve Türkçe mesajlar "enkaz altında + adres" kalıbında,
+   Appen'deki kavramdan farklı. Depremin ana ihtiyacını zero-shot model kaçırıyor -> raporda tartışılacak.
+2. **EN -> TR her veri boyutunda en iyi:** n=100'de 0,585 (TF-IDF 0,462, XLM-R TR 0,266); tümünde 0,891 (TF-IDF 0,829).
+   EN -> TR 500 örnekle (0,674), yalnızca Türkçe XLM-R'ın 5.595 örnekle ulaştığı skoru (0,626) geçiyor (~11 kat az veri).
+3. **Yalnızca Türkçe XLM-R her boyutta TF-IDF'in altında.** Olası nedenler: 278 M parametre az veriyle kararsız, sınırlı adım
+   (en fazla 20/10/5 epoch). Yetersiz eğitim olup olmadığı epoch geçmişinden kontrol edilmeli (en iyi epoch = son epoch mu?).
+   Uyarı: EN -> TR'nin avantajının bir kısmı "İngilizce bilgi" değil "sınıflandırma katmanı ve ağ zaten ısınmış" olabilir;
+   zero-shot'ın 0,30 / AUC 0,74 vermesi gerçek diller arası bilgi aktarımı olduğunu gösteriyor.
+4. **Kalibrasyon:** EN -> TR'de eşik 0,5 ile ayarlı eşik neredeyse aynı (n=100: 0,550 / 0,585; tümü 0,898 / 0,891);
+   TF-IDF eşik ayarına çok bağımlı (n=100: 0,241 / 0,462). Olasılıkları daha güvenilir -> Gradio'daki "emin değilim" eşiği
+   için EN -> TR modeli uygun.
+5. Tek tohum; n=100/500'de örneklem değişkenliği büyük olabilir.
+
 ## Yol haritası
 1. ✅ Veri indirme (download_data.py) ve hazırlık (prepare_data.py)
 2. ✅ Taban model (`src/baseline_tfidf.py`) + ortak veri/değerlendirme kodu (`src/data.py`, `src/evaluate.py`)
@@ -271,8 +300,8 @@ Etiket F1 ortalaması, testteki pozitif sayısına göre (ayarlı eşik):
 5. ✅ DistilBERT, Appen: Colab'da eğitildi (4. DL algoritması -> "en az 4" şartı tamam).
    DistilBERT HumAID (notebook 05, 7-8. bölüm): ödev şartı değil, **isteğe bağlı, en sona bırakıldı** (Colab GPU süresi
    XLM-R'a ayrıldı). Yapılmazsa raporda "zaman kısıtı nedeniyle DistilBERT yalnızca Appen'de" denir.
-6. XLM-R: İngilizce -> Türkçe zero-shot + öğrenme eğrisi (Colab) — katkımız. Kod ve notebook hazır (Mac'te hızlı
-   testten geçti), **Colab'da henüz eğitilmedi**.
+6. ✅ XLM-R: İngilizce -> Türkçe zero-shot + öğrenme eğrisi (Colab) — katkımız. "Bulunmamış nokta" şartı tamam.
+   İsteğe bağlı sağlamlaştırma: yalnızca-TR XLM-R'ın yetersiz eğitilip eğitilmediğini kontrol; n=100/500 için 3 tohum.
 7. Gradio uygulaması (kategori + güven skoru + "emin değilim" eşiği), rapor ve sunum
 
 ## Lisans / etik notu
