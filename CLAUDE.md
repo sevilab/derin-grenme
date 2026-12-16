@@ -141,12 +141,19 @@ saglik_tr, elektrik_kaynagi, lojistik.
   -> dolgu hariç max-pool -> Linear. CNN-BiLSTM: araya Conv1d(128 filtre, kernel 3) girer; kernel 3 literatürden seçildi
   (ablasyondaki k=2 üstünlüğü test setinden geldiği için kullanılmadı). Eğitim ayarları TextCNN ile aynı.
   Notebook: `notebooks/04_bilstm_colab.ipynb` (`BRANCH` ayarı: kod `main`'e birleşene kadar `meltem`).
-- `src/transformer.py`: önceden eğitilmiş transformer ince ayarı (`--model distilbert`; XLM-R 6. adımda buraya eklenecek).
-  Kendi eğitim döngüsü (Trainer yok): AdamW lr 5e-5, %10 ısınma + doğrusal azalma, batch 32, max_len 128, en fazla 4 epoch,
-  sabır 2, fp16, dinamik dolgu; en iyi epoch `train_utils.val_score` ile (sıfırdan modellerle aynı ölçüt).
-  HumAID'de `--test-event in_domain|earthquake|...` tek ayar çalıştırır (Colab oturumu koparsa kaldığı yerden).
-  Model `models/distilbert_appen/` (save_pretrained + `labels_thresholds.json`). Notebook: `notebooks/05_distilbert_colab.ipynb`.
-  transformers 4.x (Colab) ve 5.x (Mac) ile çalışır; sürüme özel API kullanılmadı.
+- `src/transformer.py`: önceden eğitilmiş transformer ince ayarı, `--model distilbert | xlmr`.
+  Kendi eğitim döngüsü (Trainer yok): AdamW (lr DistilBERT 5e-5, XLM-R 2e-5), %10 ısınma + doğrusal azalma, max_len 128,
+  fp16, dinamik dolgu; en iyi epoch `train_utils.val_score` ile (sıfırdan modellerle aynı ölçüt). İngilizce: batch 32,
+  en fazla 4 epoch, sabır 2. transformers 4.x (Colab) ve 5.x (Mac) ile çalışır; sürüme özel API yok.
+  Deneyler: `appen`, `humaid` (`--test-event` ile tek ayar), `transfer` ve `turkish` (yalnızca xlmr):
+  - `transfer`: appen_common ile İngilizce eğit -> appen_common test + Türkçe test zero-shot
+    (`turkish / zeroshot_from_appen_*`, eşik İngilizce val'de). Model `models/xlmr_appen_common/`.
+  - `turkish --init pretrained` (model adı `xlmr`) veya `--init models/xlmr_appen_common` (`xlmr_from_appen`):
+    Türkçe n=100/500/tümü (`--tr-size`), setting `tr_n{100,500,all}_*`, eşik Türkçe val'de. Batch 16, sabır 3,
+    en fazla epoch n=100 -> 20, 500 -> 10, tümü -> 5 (az veride yeterli adım olsun diye).
+  - Tek tohum (42); n=100/500 alt örneklemi `subsample` ile taban modelinkiyle aynı.
+  Modeller `save_pretrained` + `labels_thresholds.json` (Gradio için). Notebook'lar: `05_distilbert_colab.ipynb`,
+  `06_xlmr_colab.ipynb` (deney 1-3 + öğrenme eğrisi grafiği `reports/figures/learning_curve_tr.png`).
 - `src/embeddings.py`: GloVe indirme (795 MB, `data/embeddings/`, repoya girmez) ve kelime dağarcığına eşleme (`glove_matrix`).
 
 ## Taban model sonuçları (TF-IDF + LR, test seti)
@@ -232,15 +239,40 @@ HumAID + GloVe henüz koşulmadı (karar için gerekli değil; tablo tamamlığ�
 GloVe + sıralı okuma, görülmemiş afetin kelimelerine TF-IDF'ten iyi genelliyor. Appen'in tersine HumAID'de LSTM işe
 yarıyor: tek etiketli, sınıf başına çok örnek (53 bin), tweet dili GloVe Twitter ile uyumlu, seyrek etiket sorunu yok.
 
+## DistilBERT sonuçları (Adım 5, Colab T4, Appen 34 etiket, tohum 42)
+| Model | val makro kesinlik (epoch) | test mikro / makro-F1, eşik 0,5 | test mikro / makro-F1, ayarlı eşik |
+|---|---|---|---|
+| TF-IDF + LR | — | 0,722 / 0,419 | 0,731 / 0,548 |
+| TextCNN + GloVe | 0,466 (7/10) | 0,756 / 0,465 | 0,718 / 0,525 |
+| BiLSTM + GloVe | 0,445 (12/15) | 0,743 / 0,437 | 0,715 / 0,495 |
+| **DistilBERT** | **0,493** (3/4) | **0,778 / 0,475** | **0,756 / 0,551** |
+
+Etiket F1 ortalaması, testteki pozitif sayısına göre (ayarlı eşik):
+| Grup | TF-IDF | TextCNN+GloVe | BiLSTM | CNN-BiLSTM | DistilBERT |
+|---|---|---|---|---|---|
+| >=100 pozitif (18 etiket) | 0,669 | 0,684 | 0,669 | 0,657 | **0,713** |
+| 30-99 (8) | 0,522 | 0,490 | 0,474 | 0,444 | **0,538** |
+| <30 (8) | **0,303** | 0,202 | 0,126 | 0,137 | 0,201 |
+
+- Appen'de val ve testte en iyi model; mikro-F1'de tabanı açık farkla (+2,5 puan) geçiyor. Makro-F1'deki fark (+0,3) tek
+  tohumun oynama payı (~±1,5) içinde: makroda "tabanla başa baş" denmeli, "geçti" denmemeli.
+- Önceden eğitim sık ve orta sıklıktaki etiketlerde açık kazanç sağlıyor, ama <30 pozitifli etiketlerde
+  (missing_people, aid_centers, search_and_rescue, hospitals) TF-IDF hâlâ en iyisi: hiçbir DL modeli bu kadar az örnekten
+  öğrenemedi. Makro-F1'i aşağı çeken asıl sorun bu; raporda "sınırlılıklar" bölümüne girecek.
+- search_and_rescue: DistilBERT 0,362 (diğer DL modelleri 0,18-0,28, TF-IDF 0,478). Türkçe ortak sınıf arama_kurtarma'ya denk geliyor.
+- HumAID DistilBERT henüz koşulmadı (notebook 7-8. bölüm).
+
 ## Yol haritası
 1. ✅ Veri indirme (download_data.py) ve hazırlık (prepare_data.py)
 2. ✅ Taban model (`src/baseline_tfidf.py`) + ortak veri/değerlendirme kodu (`src/data.py`, `src/evaluate.py`)
 3. ✅ Kendi TextCNN ağımız (Appen + HumAID), ablasyon: Colab'da eğitildi
    - 3b. ✅ TextCNN + GloVe (Appen) Colab'da eğitildi: val'de daha iyi -> **GloVe tüm sıfırdan modellerde kullanılacak**.
 4. ✅ BiLSTM ve CNN-BiLSTM (Appen) + BiLSTM HumAID: Colab'da eğitildi. İsteğe bağlı: CNN-BiLSTM `--epochs 40`.
-5. DistilBERT: Appen + HumAID afet türleri arası deney (Colab): kod ve notebook hazır (Mac'te hızlı testten geçti),
-   **Colab'da henüz eğitilmedi**.
-6. XLM-R: İngilizce -> Türkçe zero-shot + öğrenme eğrisi (Colab) — katkımız
+5. ✅ DistilBERT, Appen: Colab'da eğitildi (4. DL algoritması -> "en az 4" şartı tamam).
+   DistilBERT HumAID (notebook 05, 7-8. bölüm): ödev şartı değil, **isteğe bağlı, en sona bırakıldı** (Colab GPU süresi
+   XLM-R'a ayrıldı). Yapılmazsa raporda "zaman kısıtı nedeniyle DistilBERT yalnızca Appen'de" denir.
+6. XLM-R: İngilizce -> Türkçe zero-shot + öğrenme eğrisi (Colab) — katkımız. Kod ve notebook hazır (Mac'te hızlı
+   testten geçti), **Colab'da henüz eğitilmedi**.
 7. Gradio uygulaması (kategori + güven skoru + "emin değilim" eşiği), rapor ve sunum
 
 ## Lisans / etik notu
