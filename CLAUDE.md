@@ -29,16 +29,24 @@ depremi Türkçe mesajlarındaki yardım ihtiyaçlarını ne kadar doğru buldu�
 - Küçük ek: uygulamada "emin değilim" eşiği (güven düşükse insan incelemesine yönlendir).
 
 ## Ortam
-- Python 3.10/3.11, VS Code + Claude Code ile kodlama, GitHub'da paylaşım (ekip arkadaşında Claude Code yok,
-  kodlar repodan çekilip çalıştırılabilir olmalı).
+- İki kişilik ekip, iki bilgisayar; ikisi de VS Code + Claude Code kullanıyor. Kod GitHub'da paylaşılır
+  (`sevilab/derin-grenme`), her iki bilgisayarda da repodan çekilip ek ayar yapmadan çalışabilmeli.
 - Tüm derin öğrenme modelleri (TextCNN, LSTM, BERT, XLM-R) Google Colab'da (T4 GPU) eğitilir; yerelde yalnızca taban model.
   Kod GitHub'dan (`derin-grenme` reposu) Colab'a çekilir, sonuçlar ve modeller Drive'daki `afet_projesi/` klasörüne kaydedilir.
 - Kullanıcı "yap" demeden sonraki yol haritası adımına geçilmez.
 - Kütüphaneler: pandas, scikit-learn, iterative-stratification, torch, transformers, datasets, evaluate,
   accelerate, matplotlib, seaborn, gradio.
 - Sabit tohum: `SEED = 42`.
-- Bu bilgisayarda `python` komutu PATH'te yok; proje sanal ortamı `.venv` (Python 3.11) kullanılır:
-  `.\.venv\Scripts\python.exe -m src.baseline_tfidf`. Kurulum: `py -3.11 -m venv .venv` + `pip install -r requirements.txt`.
+- Yerel ortamlar (komut verirken hangi bilgisayarda olunduğuna bak):
+  | | Windows bilgisayar | Mac bilgisayar |
+  |---|---|---|
+  | Sanal ortam | `.venv` (Python 3.11) | `venv` (Python 3.13) |
+  | Çalıştırma | `.\.venv\Scripts\python.exe -m src.baseline_tfidf` | `venv/bin/python -m src.baseline_tfidf` |
+  | Kurulum | `py -3.11 -m venv .venv` + `pip install -r requirements.txt` | `python3 -m venv venv` + `venv/bin/pip install -r requirements.txt` |
+  Windows'ta `python` komutu PATH'te yok. Mac'teki Python 3.13 ve yeni kütüphane sürümleri (pandas 3.x) ile kod henüz
+  denenmedi; sorun çıkarsa iki ortamda da çalışan çözüm seçilmeli. Colab sürümleri belirleyici ortamdır.
+- Yalnızca kod repoya girer: `data/`, `reports/`, `models/`, sanal ortamlar ve GloVe dosyaları yerelde/Drive'da kalır.
+  Bir bilgisayarda veri yoksa önce `download_data.py` + `prepare_data.py` çalıştırılır.
 - `src/` içindeki betikler proje kökünden modül olarak çalıştırılır (`python -m src.<betik>`).
 - Kod tercihi: her adımda **tam, çalışır halde dosyalar** (kısmi diff değil), adım adım ilerleme.
 
@@ -149,7 +157,7 @@ En çok düşen kasırga, en düşük skorlu olan sel. Kasırga verinin yarısı
 ## TextCNN sonuçları (Colab T4, test seti; rastgele başlayan kelime vektörleri)
 | Deney | TextCNN mikro / makro-F1 | TF-IDF+LR mikro / makro-F1 |
 |---|---|---|
-| Appen 34 etiket (ayarlı eşik, tohum 42) | 0,683 / 0,471 | 0,731 / 0,548 |
+| Appen 34 etiket (ayarlı eşik, tohum 42) | 0,688 / 0,487 (*) | 0,731 / 0,548 |
 | HumAID afet içi | 0,742 / 0,715 | 0,748 / 0,721 |
 | HumAID LOEO deprem | 0,728 / 0,653 | 0,738 / 0,667 |
 | HumAID LOEO yangın | 0,720 / 0,642 | 0,734 / 0,664 |
@@ -159,13 +167,30 @@ En çok düşen kasırga, en düşük skorlu olan sel. Kasırga verinin yarısı
 Ablasyon (Appen, toplam 400 filtre, 3 tohum, makro-F1 ort ± std): k=2 0,500 ± 0,011; k=3 0,484 ± 0,009; k=4 0,462 ± 0,006;
 k=5 0,450 ± 0,011; 2+3+4+5 0,486 ± 0,011. Çoklu kernel en iyi tek kernelden iyi DEĞİL; kısa kernel daha iyi.
 TextCNN taban modeli hiçbir deneyde geçemedi. Ablasyon skorları test setinden: kernel seçimi buna bakarak yapılmamalı, val kullanılmalı.
+(*) İlk koşuda 0,683 / 0,471 idi; 3b sırasındaki `results_summary.csv` 0,6875 / 0,4869 gösterdi. Aynı tohumla fark GPU'daki
+deterministik olmayan işlemlerden geliyor olabilir; raporda tek koşunun ~±0,015 oynayabileceği belirtilmeli (ablasyon std ≈ 0,01).
+
+### TextCNN + GloVe (3b, Appen 34 etiket, tohum 42)
+| | val makro kesinlik (model seçimi) | test mikro / makro-F1, eşik 0,5 | test mikro / makro-F1, ayarlı eşik |
+|---|---|---|---|
+| TextCNN (rastgele) | 0,415 (epoch 12) | 0,721 / 0,423 | 0,688 / 0,487 |
+| **TextCNN + GloVe** | **0,466 (epoch 7)** | **0,756 / 0,465** | 0,718 / 0,525 |
+| TF-IDF + LR | — | 0,722 / 0,419 | **0,731 / 0,548** |
+
+GloVe kapsaması: kelime dağarcığının %89,7'si, train'deki geçişlerin %98,8'i.
+**Karar: GloVe kullanılacak** (val'de +0,05, ablasyondaki tohum std'sinin ~5 katı). BiLSTM ve CNN-BiLSTM de GloVe ile başlar;
+karşılaştırmada ana TextCNN sonucu `textcnn_glove` olur, rastgele sürüm "GloVe'un katkısı" olarak raporlanır.
+GloVe ayarlı eşikte tabanı hâlâ geçemiyor (0,525 < 0,548) ama eşik 0,5'te mikro ve makro'da geçiyor.
+En çok kazanan: other_weather, fire, transport, military (+0,15-0,17). Düşenler az örnekli etiketler: missing_people (15 pozitif,
+0,640 -> 0,417), search_and_rescue (27), aid_centers (15); bu kadar az örnekte tek tohum güvenilir değil.
+`search_and_rescue` Türkçe aktarımda ortak sınıf (arama_kurtarma) olduğu için bu düşüş XLM-R aşamasında akılda tutulmalı.
+HumAID + GloVe henüz koşulmadı (karar için gerekli değil; tablo tamamlığı için istenirse koşulur).
 
 ## Yol haritası
 1. ✅ Veri indirme (download_data.py) ve hazırlık (prepare_data.py)
 2. ✅ Taban model (`src/baseline_tfidf.py`) + ortak veri/değerlendirme kodu (`src/data.py`, `src/evaluate.py`)
 3. ✅ Kendi TextCNN ağımız (Appen + HumAID), ablasyon: Colab'da eğitildi
-   - 3b. TextCNN + GloVe: kod ve notebook hazır, **Colab'da henüz eğitilmedi**. Önce yalnızca Appen; BiLSTM / CNN-BiLSTM'de
-     GloVe kullanılıp kullanılmayacağına buradaki **val** skoruna göre karar verilecek (kullanılırsa hepsinde kullanılmalı).
+   - 3b. ✅ TextCNN + GloVe (Appen) Colab'da eğitildi: val'de daha iyi -> **GloVe tüm sıfırdan modellerde kullanılacak**.
 4. BiLSTM ve CNN-BiLSTM
 5. DistilBERT: Appen + HumAID afet türleri arası deney (Colab)
 6. XLM-R: İngilizce -> Türkçe zero-shot + öğrenme eğrisi (Colab) — katkımız

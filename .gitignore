@@ -1,0 +1,14 @@
+# Sanal ortamlar
+.venv/
+venv/
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+# Veri, sonuçlar ve modeller (Drive'da / yerelde kalır)
+data/
+reports/
+models/
+deneme/
+# Sistem
+.DS_Store
