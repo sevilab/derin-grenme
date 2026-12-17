@@ -284,8 +284,14 @@ def exp_turkish(args):
     from_appen = args.init != "pretrained"
     name = f"{args.model}_from_appen" if from_appen else args.model
     init = args.init if from_appen else None
-    if from_appen and not (Path(init) / "config.json").exists():
-        raise SystemExit(f"--init klasörü bulunamadı: {init}\nÖnce --exp transfer çalıştırın.")
+    if from_appen:
+        folder = Path(init)
+        weights = [f for f in ["model.safetensors", "model.safetensors.index.json", "pytorch_model.bin"]
+                   if (folder / f).exists()]
+        if not (folder / "config.json").exists() or not weights:
+            raise SystemExit(f"--init klasörü eksik veya yok: {init} (config.json ve ağırlık dosyası gerekli; "
+                             f"içindekiler: {sorted(p.name for p in folder.glob('*')) if folder.is_dir() else '-'})\n"
+                             "Önce --exp transfer çalıştırın ya da modeli Drive'dan tam kopyalayın.")
     print("=" * 70 + f"\n{name.upper()} - TÜRKÇE öğrenme eğrisi (8 ortak + ilgili)"
           f"\nbaşlangıç: {init or CHECKPOINTS[args.model]}\n" + "=" * 70)
     tr = shrink(load_multilabel("turkish"), args.quick)
