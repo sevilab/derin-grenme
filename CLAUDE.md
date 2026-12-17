@@ -265,36 +265,36 @@ Etiket F1 ortalaması, testteki pozitif sayısına göre (ayarlı eşik):
 ## XLM-R sonuçları: İngilizce -> Türkçe aktarım (Adım 6, katkımız; Colab T4, tohum 42, 8 ortak + ilgili)
 Kaynak dilde (Appen ortak, İngilizce test, ayarlı eşik): XLM-R mikro/makro-F1 0,859 / 0,725; TF-IDF 0,839 / 0,683.
 
-Türkçe test, makro-F1 (ayarlı eşik) [makro ROC-AUC]:
-| Türkçe eğitim örneği | TF-IDF + LR | XLM-R (yalnızca TR) | **XLM-R (EN -> TR)** |
-|---|---|---|---|
-| 0 (zero-shot) | 0,100 [0,494] | — | **0,301** [0,744] |
-| 100 | 0,462 [0,843] | 0,266 [0,624] | **0,585** [0,856] |
-| 500 | 0,613 [0,937] | 0,409 [0,758] | **0,674** [0,931] |
-| tümü (5.595) | 0,829 [0,990] | 0,626 [0,965] | **0,891** [0,995] |
-Mikro-F1 (ayarlı eşik): TF-IDF 0,581 / 0,819 / 0,869 / 0,939; XLM-R TR — / 0,403 / 0,712 / 0,892;
-EN->TR 0,623 / 0,844 / 0,895 / 0,962. Grafik: `reports/figures/learning_curve_tr.png` (Drive).
+Türkçe test, makro-F1 (ayarlı eşik) [makro ROC-AUC]. Tüm XLM-R koşuları erken durdurmayla, epoch sınırına gelmeden durdu:
+| Türkçe eğitim örneği | TF-IDF + LR | XLM-R (yalnızca TR) | **XLM-R (EN -> TR)** | EN->TR - yalnızca TR |
+|---|---|---|---|---|
+| 0 (zero-shot) | 0,100 [0,494] | — | **0,301** [0,744] | — |
+| 100 | 0,462 [0,843] | 0,266 [0,624] | **0,585** [0,856] | +31,9 |
+| 500 | 0,613 [0,937] | 0,517 [0,857] | **0,751** [0,938] | +23,4 |
+| tümü (5.595) | 0,829 [0,990] | 0,880 [0,990] | **0,909** [0,995] | +2,9 |
+Mikro-F1 (ayarlı eşik): TF-IDF 0,581 / 0,819 / 0,869 / 0,939; XLM-R TR — / 0,403 / 0,802 / 0,954;
+EN->TR 0,623 / 0,844 / 0,906 / 0,959. Eşik 0,5 ile makro-F1: TF-IDF 0,098 / 0,241 / 0,402 / 0,669;
+XLM-R TR — / 0,167 / 0,404 / 0,881; EN->TR 0,296 / 0,550 / 0,751 / 0,903. Grafik: `reports/figures/learning_curve_tr.png` (Drive).
 
 Bulgular:
-1. **Zero-shot aktarım var ama tek başına yetmiyor:** makro-F1 0,30 (TF-IDF'in 3 katı), ROC-AUC 0,74 (TF-IDF 0,49 = rastgele).
+1. **Ana bulgu: İngilizce afet verisi, Türkçe veri azken çok değerli.** EN->TR'nin yalnızca-TR'ye üstünlüğü veri azaldıkça büyüyor
+   (tümü +2,9, 500 +23,4, 100 +31,9). EN->TR 100 örnekle (0,585) yalnızca-TR'nin 500 örnekle aldığını (0,517) geçiyor
+   (5 kat az Türkçe veri). Afetin ilk günlerinde az etiketli veri olur: pratik anlamı bu.
+2. Veri bolken fark küçük ama aynı yönde (+2,9 makro-F1, AUC 0,995 vs 0,990); tek tohumla "biraz daha iyi" denmeli.
+   Yeterli veriyle yalnızca-TR XLM-R da TF-IDF'i geçiyor (0,880 vs 0,829).
+3. **Zero-shot aktarım var ama tek başına yetmiyor:** makro-F1 0,30 (TF-IDF'in 3 katı), AUC 0,74 (TF-IDF 0,49 = rastgele).
    İyi aktarılan: su 0,50, gida 0,48, saglik 0,37, ilgili 0,91. **arama_kurtarma 0,04** (testte 607 pozitif, en büyük sınıf):
    Appen'de search_and_rescue seyrek (İngilizce testte bile zayıf) ve Türkçe mesajlar "enkaz altında + adres" kalıbında,
    Appen'deki kavramdan farklı. Depremin ana ihtiyacını zero-shot model kaçırıyor -> raporda tartışılacak.
-2. **EN -> TR her veri boyutunda en iyi:** n=100'de 0,585 (TF-IDF 0,462, XLM-R TR 0,266); tümünde 0,891 (TF-IDF 0,829).
-   EN -> TR 500 örnekle (0,674), yalnızca Türkçe XLM-R'ın 5.595 örnekle ulaştığı skoru (0,626) geçiyor (~11 kat az veri).
-3. **Yalnızca Türkçe XLM-R her boyutta TF-IDF'in altında. KONTROL EDİLDİ: n=500 ve tümünde yetersiz eğitilmiş.**
-   Epoch geçmişi (val makro kesinlik): n=500 en iyi 10/10 = sınır, hızla yükseliyordu (0,353 -> 0,381 -> 0,401);
-   tümü 5/5 = sınır, hâlâ yükseliyordu (0,599 -> 0,612). EN->TR n=500 9/10 (doymuş), tümü 5/5 (0,873 -> 0,876, neredeyse doymuş).
-   n=100'de ikisi de sınırdan önce durdu: yalnızca-TR 15/18'de neredeyse hiç öğrenmedi (0,22 -> 0,25), EN->TR 6/9.
-   -> Sınırlar 20/30/15'e çıkarıldı; n=500 ve tümü **iki model için de** yeniden eğitilecek (notebook 06, 9-10. bölüm).
-   Yukarıdaki tabloda n=500 ve tümü satırları **eski sınırla**; yeniden eğitimden sonra güncellenmeli, "11 kat az veri"
-   iddiası yeniden eğitim sonucuna göre kurulmalı. n=100 sonucu geçerli: 278 M parametreli model 100 örnekle sıfırdan öğrenemiyor.
-   Uyarı: EN -> TR'nin avantajının bir kısmı "İngilizce bilgi" değil "sınıflandırma katmanı ve ağ zaten ısınmış" olabilir;
-   zero-shot'ın 0,30 / AUC 0,74 vermesi gerçek diller arası bilgi aktarımı olduğunu gösteriyor.
-4. **Kalibrasyon:** EN -> TR'de eşik 0,5 ile ayarlı eşik neredeyse aynı (n=100: 0,550 / 0,585; tümü 0,898 / 0,891);
-   TF-IDF eşik ayarına çok bağımlı (n=100: 0,241 / 0,462). Olasılıkları daha güvenilir -> Gradio'daki "emin değilim" eşiği
-   için EN -> TR modeli uygun.
-5. Tek tohum; n=100/500'de örneklem değişkenliği büyük olabilir.
+4. **Yalnızca-TR XLM-R 100 örnekle öğrenemiyor** (18 epoch boyunca val 0,22 -> 0,25; TF-IDF'in de altında). 278 M parametre
+   az veriyle sıfır başlangıçlı sınıflandırma katmanını eğitemiyor; İngilizce ön eğitim bu sorunu kaldırıyor.
+   (Sınırlılık: lr 2e-5 sabit, n=100 için lr araması yapılmadı.)
+5. **Kalibrasyon:** EN->TR'de eşik 0,5 ile ayarlı eşik her boyutta neredeyse aynı (0,550/0,585, 0,751/0,751, 0,903/0,909);
+   TF-IDF eşik ayarına çok bağımlı (n=100: 0,241 / 0,462). Olasılıklar güvenilir -> Gradio "emin değilim" eşiği için EN->TR modeli.
+6. **Yöntem notu (raporda şeffaflık için):** İlk koşuda epoch sınırı 20/10/5 idi; yalnızca-TR model n=500 (10/10) ve tümünde (5/5)
+   sınıra takılıp hâlâ iyileşiyordu, bu yüzden EN->TR'nin üstünlüğü olduğundan büyük görünüyordu (tümünde 0,626 vs 0,891).
+   Sınırlar 20/30/15'e çıkarıldı, n=500 ve tümü iki model için de yeniden eğitildi; yukarıdaki tablo yeni sonuçlar.
+7. Tek tohum; n=100/500'de alt örneklem ve başlangıç değişkenliği büyük olabilir (isteğe bağlı: 3 tohum).
 
 ## Yol haritası
 1. ✅ Veri indirme (download_data.py) ve hazırlık (prepare_data.py)
@@ -306,7 +306,8 @@ Bulgular:
    DistilBERT HumAID (notebook 05, 7-8. bölüm): ödev şartı değil, **isteğe bağlı, en sona bırakıldı** (Colab GPU süresi
    XLM-R'a ayrıldı). Yapılmazsa raporda "zaman kısıtı nedeniyle DistilBERT yalnızca Appen'de" denir.
 6. ✅ XLM-R: İngilizce -> Türkçe zero-shot + öğrenme eğrisi (Colab) — katkımız. "Bulunmamış nokta" şartı tamam.
-   **Bekleyen:** n=500 ve tümü yeni epoch sınırlarıyla yeniden eğitim (notebook 06, 9. bölüm). İsteğe bağlı: n=100/500 için 3 tohum.
+   n=500 ve tümü yeni epoch sınırlarıyla yeniden eğitildi (tamam). İsteğe bağlı: n=100/500 için 3 tohum.
+   Kaydedilen modeller (Drive `models/`): xlmr_appen_common, xlmr_turkish, xlmr_from_appen_turkish (Gradio için en iyisi).
 7. Gradio uygulaması (kategori + güven skoru + "emin değilim" eşiği), rapor ve sunum
 
 ## Lisans / etik notu
