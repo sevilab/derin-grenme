@@ -321,6 +321,17 @@ Bulgular:
 - Val (0,851) testten (0,904) düşük: test yalnızca etiket güveni 1,0 olan mesajlar. δ val'de seçildi, testte tuttu.
 - Grafik: `reports/figures/uncertainty_tr.png`, tablo: `reports/uncertainty_tr.csv` (Drive).
 
+## Uygulama denemesi (Adım 7, Colab CPU, gerçek model) ve kısayol öğrenme bulgusu
+- İngilizce "We urgently need water and food at the camp": Su 0,99, Gıda 0,98, Barınma 0,96 (eşik 0,90 -> belirsiz,
+  "emin değilim" çıktı). Model İngilizceyi unutmamış; "camp" Appen'de barınmayla birlikte geçiyor.
+- **Türkçe "Mahallede içme suyu ve bebek maması bitti" (7 kelime): Su 0,03, Gıda 0,14, ilgili 0,11 -> "yardım talebi değil"
+  (yanlış), ama "emin değilim" uyarısı çıktı (insana gider).** Neden (Türkçe train toplu istatistikleri): <=10 kelimelik
+  mesajlar yalnızca 141 (%2,5) ve bunların ilgili oranı %21 (tüm sette %82); ilgili mesajların ortanca uzunluğu 28 kelime,
+  ilgisizlerin 20. "su/suyu/içme" geçen mesajların %95'i ilgili, %73'ü su etiketli. -> Model "kısa mesaj = alakasız"
+  kısayolunu öğrenmiş; eğitimden farklı biçimdeki mesajlarda yanılıyor (test makro-F1 0,909'a rağmen). Raporda
+  sınırlılık + "emin değilim"in değerini gösteren örnek olarak anlatılacak. Doğrulama denemesi (sunumda canlı):
+  aynı mesajın başına "[MASK] mahallesi [MASK] sokak no 5," eklenince sonuç değişmeli.
+
 ## Yol haritası
 1. ✅ Veri indirme (download_data.py) ve hazırlık (prepare_data.py)
 2. ✅ Taban model (`src/baseline_tfidf.py`) + ortak veri/değerlendirme kodu (`src/data.py`, `src/evaluate.py`)
@@ -334,8 +345,8 @@ Bulgular:
    n=500 ve tümü yeni epoch sınırlarıyla yeniden eğitildi (tamam). İsteğe bağlı: n=100/500 için 3 tohum.
    Kaydedilen modeller (Drive `models/`): xlmr_appen_common, xlmr_turkish, xlmr_from_appen_turkish (Gradio için en iyisi).
 7. Gradio uygulaması (kategori + güven skoru + "emin değilim" eşiği): kod hazır, δ analizi gerçek modelle yapıldı (δ = 1,5,
-   Drive'daki modelin json'ına yazıldı). **Uygulama gerçek modelle henüz açılıp denenmedi.** Colab GPU kotası bitti
-   (2026-12-17); uygulama CPU'da da çalışır (Colab CPU ya da Mac'e model indirilerek). Sonra rapor ve sunum.
+   Drive'daki modelin json'ına yazıldı). ✅ Uygulama Colab CPU'da gerçek modelle açıldı ve çalışıyor (Colab GPU kotası
+   2026-12-17'de bitti; uygulama GPU gerektirmiyor). Kalan: rapor ve sunum.
 
 ## Lisans / etik notu
 Tüm setler araştırma amaçlı, ticari olmayan lisanslı (CC BY-NC-SA / CC BY-NC); Türkçe setin lisansı belirtilmemiş.
