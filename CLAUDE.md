@@ -154,10 +154,14 @@ saglik_tr, elektrik_kaynagi, lojistik.
   - Tek tohum (42); n=100/500 alt örneklemi `subsample` ile taban modelinkiyle aynı.
   Modeller `save_pretrained` + `labels_thresholds.json` (Gradio için). Notebook'lar: `05_distilbert_colab.ipynb`,
   `06_xlmr_colab.ipynb` (deney 1-3 + öğrenme eğrisi grafiği `reports/figures/learning_curve_tr.png`).
-- `src/uncertainty.py`: "emin değilim" payı δ. Mesaj, herhangi bir etiketin olasılığı eşiğe δ'dan yakınsa (|p - t| < δ) insana
-  yönlendirilir. δ Türkçe **val**'de seçilir: otomatik kararların tam doğruluğu (9 etiketin hepsi doğru) >= `--target` (0,90)
+- `src/uncertainty.py`: "emin değilim" payı δ. Mesaj, herhangi bir etiketin olasılığı eşiğe **log-odds ölçeğinde** δ'dan yakınsa
+  (|logit(p) - logit(t)| < δ) insana yönlendirilir. İlk sürüm olasılık farkı kullanıyordu (|p - t| < δ): düşük eşikli
+  etiketlerde (t = 0,10) p = 0,001 gibi emin "yok"ları da belirsiz sayıyordu; gerçek modelde kapsama δ=0,1'de %96 -> %73
+  sıçradı, δ=0,3'te sıfıra düştü, insana gidenlerin %81'i zaten doğruydu. O sürümün test sonucu (δ=0,2): %67,4 otomatik,
+  tam doğruluk 0,950 (tümüne karar 0,904). Log-odds sürümü bunu düzeltmek için; json anahtarı `uncertain_logit_margin`. δ Türkçe **val**'de seçilir: otomatik kararların tam doğruluğu (9 etiketin hepsi doğru) >= `--target` (0,90)
   olan en küçük δ; tutmazsa uyarı + kapsama >= %50 olanlar içinde en iyisi. δ modelin `labels_thresholds.json`'ına
-  `uncertain_margin` olarak yazılır. Çıktılar: `reports/uncertainty_tr.csv`, `reports/figures/uncertainty_tr.png`.
+  `uncertain_logit_margin` olarak yazılır. Not: Türkçe val'de tam doğruluk (0,851) testten (0,904) düşük, çünkü test seti
+  yalnızca etiket güveni 1,0 olan mesajlardan; val'de seçilen δ teste göre temkinli kalır. Çıktılar: `reports/uncertainty_tr.csv`, `reports/figures/uncertainty_tr.png`.
 - `app/app.py`: Gradio uygulaması (`python -m app.app --model-dir models/xlmr_from_appen_turkish [--share]`). Olasılıklar,
   etiket bazlı karar tablosu (Var/Yok/Belirsiz), "emin değilim -> insan incelemesi" uyarısı, δ kaydırıcısı, uydurma örnek
   mesajlar (gerçek veri/kişisel bilgi yok). Gradio 4-6 ortak API'si. Notebook: `notebooks/07_app_colab.ipynb`.

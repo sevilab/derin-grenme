@@ -2,7 +2,8 @@
 Adım 7 - Afet mesajı sınıflandırma uygulaması (Gradio).
 
 Mesaj yazılır -> 8 yardım kategorisi + "yardımla ilgili" için olasılıklar, eşiklere göre karar ve
-"emin değilim" uyarısı (bir olasılık karar eşiğine δ'dan yakınsa mesaj insan incelemesine yönlendirilir).
+"emin değilim" uyarısı (bir olasılık karar eşiğine log-odds ölçeğinde δ'dan yakınsa mesaj insan incelemesine
+yönlendirilir; neden log-odds: src/uncertainty.py).
 
 Model: XLM-R (önce İngilizce Appen, sonra Türkçe ile ince ayar; models/xlmr_from_appen_turkish).
 Eşikler ve varsayılan δ modelin labels_thresholds.json dosyasından okunur (δ: src/uncertainty.py).
@@ -22,7 +23,7 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 MAX_LEN = 128
-DEFAULT_MARGIN = 0.10
+DEFAULT_MARGIN = 1.0      # log-odds; src/uncertainty.py çalıştırılmadıysa
 
 NAMES = {"arama_kurtarma": "Arama-kurtarma / enkaz", "barinma": "Barınma / ısınma", "gida": "Gıda", "su": "Su",
          "giysi": "Giysi", "saglik": "Sağlık", "elektrik": "Elektrik", "ulasim": "Ulaşım / lojistik",
@@ -42,14 +43,19 @@ EXAMPLES = [
 ]
 
 
+def logit(p, eps=1e-6):
+    p = np.clip(np.asarray(p, dtype=float), eps, 1 - eps)
+    return np.log(p / (1 - p))
+
+
 class Classifier:
     def __init__(self, model_dir):
         model_dir = Path(model_dir)
         meta = json.loads((model_dir / "labels_thresholds.json").read_text(encoding="utf-8"))
         self.labels = meta["labels"]
         self.thr = np.asarray(meta["thresholds"], dtype=float)
-        self.margin = float(meta.get("uncertain_margin", DEFAULT_MARGIN))
-        self.margin_from_data = "uncertain_margin" in meta
+        self.margin = float(meta.get("uncertain_logit_margin", DEFAULT_MARGIN))   # eski "uncertain_margin" (olasılık) okunmaz
+        self.margin_from_data = "uncertain_logit_margin" in meta
         self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
         self.model = AutoModelForSequenceClassification.from_pretrained(model_dir).to(DEVICE).eval()
 
@@ -64,7 +70,7 @@ class Classifier:
         if not text:
             return {}, "Bir mesaj yazın.", []
         p = self.proba(text)
-        uncertain = np.abs(p - self.thr) < margin
+        uncertain = np.abs(logit(p) - logit(self.thr)) < margin
         positive = p >= self.thr
 
         table = [[NAMES.get(l, l), round(float(p[j]), 3), round(float(self.thr[j]), 2),
@@ -99,8 +105,9 @@ def build(clf):
         with gr.Row():
             with gr.Column():
                 text = gr.Textbox(label="Mesaj", lines=4, placeholder="Örn. Enkaz altında kalanlar var, ekip lazım")
-                margin = gr.Slider(0.0, 0.45, value=clf.margin, step=0.025, label="'Emin değilim' payı δ",
-                                   info=("Bir olasılık karar eşiğine δ'dan yakınsa mesaj insana yönlendirilir. "
+                margin = gr.Slider(0.0, 4.0, value=clf.margin, step=0.25, label="'Emin değilim' payı δ (log-odds)",
+                                   info=("Bir olasılık karar eşiğine log-odds ölçeğinde δ'dan yakınsa mesaj insana "
+                                         "yönlendirilir; δ büyüdükçe daha çok mesaj insana gider. "
                                          + ("Varsayılan değer Türkçe val setinde seçildi." if clf.margin_from_data
                                             else "Varsayılan değer elle verildi (src/uncertainty.py çalıştırılmadı).")))
                 button = gr.Button("Sınıflandır", variant="primary")

@@ -1,13 +1,18 @@
 """
 Adım 7 - "Emin değilim" eşiği: model ne zaman karar vermeli, ne zaman mesajı insana bırakmalı?
 
-Kural: her etiketin karar eşiği t (val'de ayarlanmış) var. Bir mesajda herhangi bir etiketin olasılığı eşiğe δ'dan
-yakınsa (|p - t| < δ) model o mesajda "emin değil" sayılır ve mesaj insan incelemesine yönlendirilir.
-δ büyüdükçe daha az mesaj otomatik karara kalır (kapsama düşer), ama kalanlar daha doğru olur.
+Kural: her etiketin karar eşiği t (val'de ayarlanmış) var. Bir mesajda herhangi bir etiketin olasılığı eşiğe
+log-odds ölçeğinde δ'dan yakınsa (|logit(p) - logit(t)| < δ) model o mesajda "emin değil" sayılır ve mesaj insan
+incelemesine yönlendirilir. δ büyüdükçe daha az mesaj otomatik karara kalır (kapsama düşer), ama kalanlar daha doğru olur.
+
+Neden log-odds: ilk sürüm olasılık farkı kullanıyordu (|p - t| < δ). Eşik düşükken (ör. t = 0.10) bu, p = 0.001 gibi
+çok emin bir "yok" kararını da "belirsiz" sayıyordu; δ = t olunca kapsama birden sıfıra düşüyordu. Log-odds ölçeğinde
+0.001 ile 0.10 birbirinden uzak (|-6.9 - (-2.2)| = 4.7), 0.08 ile 0.10 yakın (0.24): eşiğe yakınlık her eşikte adil ölçülür.
+δ = 1 kabaca "olasılığın odds'u eşiğinkinin 2,7 katından az farklı" demektir.
 
 δ seçimi Türkçe VAL setinde yapılır: otomatik karar verilen mesajlarda tam doğruluk (9 etiketin hepsi doğru)
 hedefi (--target, varsayılan 0.90) tutturan en küçük δ. Test sonuçları yalnızca raporlanır.
-Seçilen δ modelin labels_thresholds.json dosyasına "uncertain_margin" olarak yazılır; uygulama varsayılan olarak bunu kullanır.
+Seçilen δ modelin labels_thresholds.json dosyasına "uncertain_logit_margin" olarak yazılır; uygulama varsayılan olarak bunu kullanır.
 
 Çalıştırma (proje kökünden):
     python -m src.uncertainty --model-dir models/xlmr_from_appen_turkish
@@ -28,13 +33,19 @@ from src.evaluate import REPORTS
 from src.train_utils import DEVICE
 from src.transformer import predict_logits, tokenize
 
-GRID = np.round(np.arange(0.0, 0.451, 0.025), 3)
+GRID = np.round(np.arange(0.0, 4.01, 0.25), 2)       # log-odds biriminde
+EPS = 1e-6
+
+
+def logit(p):
+    p = np.clip(np.asarray(p, dtype=float), EPS, 1 - EPS)
+    return np.log(p / (1 - p))
 
 
 def margin_stats(y, p, thr, delta):
     """Bir δ için: kapsama, otomatik kararların doğruluğu ve insana giden mesajların doğruluğu."""
     pred = (p >= thr).astype(int)
-    sure = (np.abs(p - thr) >= delta).all(axis=1)
+    sure = (np.abs(logit(p) - logit(thr)) >= delta).all(axis=1)
     exact = (pred == y).all(axis=1)
     row = {"delta": float(delta), "coverage": float(sure.mean()), "n_auto": int(sure.sum()),
            "auto_exact_acc": float(exact[sure].mean()) if sure.any() else float("nan"),
@@ -87,16 +98,19 @@ def main():
     reports = Path(args.reports_dir)
     (reports / "figures").mkdir(parents=True, exist_ok=True)
     df.to_csv(reports / "uncertainty_tr.csv", index=False, float_format="%.4f")
-    meta.update({"uncertain_margin": delta, "uncertain_target": args.target})
+    meta.pop("uncertain_margin", None)          # ilk sürümün olasılık birimindeki değeri: artık kullanılmıyor
+    meta.update({"uncertain_logit_margin": delta, "uncertain_target": args.target})
     meta_path.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
 
     pd.set_option("display.width", 140)
-    print("Türkçe set, 'emin değilim' payı δ (otomatik karar = tüm etiketlerde |p - eşik| >= δ):")
+    print("Türkçe set, 'emin değilim' payı δ (otomatik karar = tüm etiketlerde |logit(p) - logit(eşik)| >= δ):")
     print(df.pivot(index="delta", columns="split", values=["coverage", "auto_exact_acc", "human_exact_acc"])
           .round(3).to_string())
     base = df[(df.split == "test") & (df.delta == 0.0)].iloc[0]
     chosen = df[(df.split == "test") & (df.delta == delta)].iloc[0]
-    print(f"\nSeçilen δ = {delta} (val'de otomatik kararların tam doğruluğu >= {args.target})")
+    val_acc = df[(df.split == "val") & (df.delta == delta)].iloc[0].auto_exact_acc
+    status = "hedef tuttu" if val_acc >= args.target else "HEDEF TUTMADI, yedek kural"
+    print(f"\nSeçilen δ = {delta} (val'de otomatik kararların tam doğruluğu {val_acc:.3f}, hedef {args.target}: {status})")
     print(f"TEST: δ=0 (her mesaja karar)  -> tam doğruluk {base.auto_exact_acc:.3f}")
     print(f"TEST: δ={delta:<5}               -> mesajların %{100 * chosen.coverage:.1f}'i otomatik, "
           f"tam doğruluk {chosen.auto_exact_acc:.3f}; insana giden %{100 * (1 - chosen.coverage):.1f}'in "
@@ -113,7 +127,7 @@ def main():
         ax.plot(part.delta, part.auto_exact_acc, style, color="tab:green", label=f"otomatik kararların doğruluğu ({split})")
     ax.axvline(delta, color="gray", lw=1)
     ax.text(delta, 0.02, f" seçilen δ={delta}", color="gray")
-    ax.set_xlabel("'Emin değilim' payı δ")
+    ax.set_xlabel("'Emin değilim' payı δ (log-odds)")
     ax.set_ylabel("oran")
     ax.set_ylim(0, 1.02)
     ax.set_title("Türkçe: kapsama ve doğruluk dengesi (XLM-R EN → TR)")
