@@ -307,6 +307,20 @@ Bulgular:
    Sınırlar 20/30/15'e çıkarıldı, n=500 ve tümü iki model için de yeniden eğitildi; yukarıdaki tablo yeni sonuçlar.
 7. Tek tohum; n=100/500'de alt örneklem ve başlangıç değişkenliği büyük olabilir (isteğe bağlı: 3 tohum).
 
+## "Emin değilim" eşiği sonuçları (Adım 7, XLM-R EN -> TR, Türkçe; log-odds kuralı)
+δ Türkçe val'de seçildi: **δ = 1,5** (val'de otomatik kararların tam doğruluğu 0,903 >= hedef 0,90). Test seti:
+| | Tümüne karar (δ=0) | Eski kural (olasılık farkı, δ=0,2) | **Log-odds kuralı (δ=1,5)** |
+|---|---|---|---|
+| Otomatik karar verilen mesaj | %100 | %67,4 | **%88,7** |
+| Otomatik kararların tam doğruluğu (9 etiketin hepsi) | 0,904 | 0,950 | **0,951** |
+| İnsana gidenlerin tam doğruluğu | — | 0,808 | **0,537** |
+- Log-odds kuralı aynı doğrulukta (%95) 21 puan daha fazla mesaja otomatik karar veriyor (insana giden iş %33 -> %11).
+- İnsana giden %11,3, tüm hataların %55'ini içeriyor (toplam hata %9,6; insana gidenlerde 0,113 x 0,463 = %5,2):
+  uyarı zor mesajları gerçekten ayıklıyor. Eski kuralda insana gidenlerin %81'i zaten doğruydu.
+- Kapsama δ ile düzgün azalıyor (0,25 -> %97,7; 1,5 -> %88,7; 3 -> %78,4; 4 -> %56,4); doğruluk 0,904 -> 0,988.
+- Val (0,851) testten (0,904) düşük: test yalnızca etiket güveni 1,0 olan mesajlar. δ val'de seçildi, testte tuttu.
+- Grafik: `reports/figures/uncertainty_tr.png`, tablo: `reports/uncertainty_tr.csv` (Drive).
+
 ## Yol haritası
 1. ✅ Veri indirme (download_data.py) ve hazırlık (prepare_data.py)
 2. ✅ Taban model (`src/baseline_tfidf.py`) + ortak veri/değerlendirme kodu (`src/data.py`, `src/evaluate.py`)
@@ -319,8 +333,9 @@ Bulgular:
 6. ✅ XLM-R: İngilizce -> Türkçe zero-shot + öğrenme eğrisi (Colab) — katkımız. "Bulunmamış nokta" şartı tamam.
    n=500 ve tümü yeni epoch sınırlarıyla yeniden eğitildi (tamam). İsteğe bağlı: n=100/500 için 3 tohum.
    Kaydedilen modeller (Drive `models/`): xlmr_appen_common, xlmr_turkish, xlmr_from_appen_turkish (Gradio için en iyisi).
-7. Gradio uygulaması (kategori + güven skoru + "emin değilim" eşiği): kod ve notebook hazır (Mac'te hızlı modelle uçtan uca
-   test edildi), **Colab'da gerçek modelle henüz çalıştırılmadı** (δ analizi sonucu bekleniyor). Sonra rapor ve sunum.
+7. Gradio uygulaması (kategori + güven skoru + "emin değilim" eşiği): kod hazır, δ analizi gerçek modelle yapıldı (δ = 1,5,
+   Drive'daki modelin json'ına yazıldı). **Uygulama gerçek modelle henüz açılıp denenmedi.** Colab GPU kotası bitti
+   (2026-12-17); uygulama CPU'da da çalışır (Colab CPU ya da Mac'e model indirilerek). Sonra rapor ve sunum.
 
 ## Lisans / etik notu
 Tüm setler araştırma amaçlı, ticari olmayan lisanslı (CC BY-NC-SA / CC BY-NC); Türkçe setin lisansı belirtilmemiş.
