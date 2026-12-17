@@ -154,6 +154,13 @@ saglik_tr, elektrik_kaynagi, lojistik.
   - Tek tohum (42); n=100/500 alt örneklemi `subsample` ile taban modelinkiyle aynı.
   Modeller `save_pretrained` + `labels_thresholds.json` (Gradio için). Notebook'lar: `05_distilbert_colab.ipynb`,
   `06_xlmr_colab.ipynb` (deney 1-3 + öğrenme eğrisi grafiği `reports/figures/learning_curve_tr.png`).
+- `src/uncertainty.py`: "emin değilim" payı δ. Mesaj, herhangi bir etiketin olasılığı eşiğe δ'dan yakınsa (|p - t| < δ) insana
+  yönlendirilir. δ Türkçe **val**'de seçilir: otomatik kararların tam doğruluğu (9 etiketin hepsi doğru) >= `--target` (0,90)
+  olan en küçük δ; tutmazsa uyarı + kapsama >= %50 olanlar içinde en iyisi. δ modelin `labels_thresholds.json`'ına
+  `uncertain_margin` olarak yazılır. Çıktılar: `reports/uncertainty_tr.csv`, `reports/figures/uncertainty_tr.png`.
+- `app/app.py`: Gradio uygulaması (`python -m app.app --model-dir models/xlmr_from_appen_turkish [--share]`). Olasılıklar,
+  etiket bazlı karar tablosu (Var/Yok/Belirsiz), "emin değilim -> insan incelemesi" uyarısı, δ kaydırıcısı, uydurma örnek
+  mesajlar (gerçek veri/kişisel bilgi yok). Gradio 4-6 ortak API'si. Notebook: `notebooks/07_app_colab.ipynb`.
 - `src/embeddings.py`: GloVe indirme (795 MB, `data/embeddings/`, repoya girmez) ve kelime dağarcığına eşleme (`glove_matrix`).
 
 ## Taban model sonuçları (TF-IDF + LR, test seti)
@@ -308,7 +315,8 @@ Bulgular:
 6. ✅ XLM-R: İngilizce -> Türkçe zero-shot + öğrenme eğrisi (Colab) — katkımız. "Bulunmamış nokta" şartı tamam.
    n=500 ve tümü yeni epoch sınırlarıyla yeniden eğitildi (tamam). İsteğe bağlı: n=100/500 için 3 tohum.
    Kaydedilen modeller (Drive `models/`): xlmr_appen_common, xlmr_turkish, xlmr_from_appen_turkish (Gradio için en iyisi).
-7. Gradio uygulaması (kategori + güven skoru + "emin değilim" eşiği), rapor ve sunum
+7. Gradio uygulaması (kategori + güven skoru + "emin değilim" eşiği): kod ve notebook hazır (Mac'te hızlı modelle uçtan uca
+   test edildi), **Colab'da gerçek modelle henüz çalıştırılmadı** (δ analizi sonucu bekleniyor). Sonra rapor ve sunum.
 
 ## Lisans / etik notu
 Tüm setler araştırma amaçlı, ticari olmayan lisanslı (CC BY-NC-SA / CC BY-NC); Türkçe setin lisansı belirtilmemiş.

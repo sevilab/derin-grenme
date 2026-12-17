@@ -12,5 +12,5 @@ seaborn>=0.12
 torch>=2.0
 # Adım 5-6 (DistilBERT, XLM-R; Colab'da kurulu sürüm yeterli)
 transformers>=4.40
-# Sonraki adımlar
-# gradio
+# Adım 7 (uygulama)
+gradio>=4.0
