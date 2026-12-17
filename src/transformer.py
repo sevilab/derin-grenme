@@ -12,7 +12,9 @@ Eğitim:
     kesinlik, tek etiketli makro-F1). Kayıp: çok etiketli BCE, tek etiketli çapraz entropi.
     İngilizce setler: batch 32, en fazla 4 epoch, sabır 2.
     Türkçe öğrenme eğrisi: batch 16, sabır 3; az veride birkaç adımla öğrenemeyeceği için en fazla epoch
-    train boyutuna göre: n=100 -> 20, n=500 -> 10, tümü (5.595) -> 5.
+    train boyutuna göre: n=100 -> 20, n=500 -> 30, tümü (5.595) -> 15. Sınır yalnızca üst sınırdır, erken durdurma
+    modeli doyduğu yerde durdurur. (İlk koşuda 20/10/5 idi; yalnızca-TR XLM-R n=500 ve tümünde sınıra takılıp hâlâ
+    iyileşiyordu, bu yüzden iki model de yeni sınırlarla yeniden eğitildi.)
 
 Deneyler:
     appen    : 34 etiket (Adım 5, DistilBERT)
@@ -54,7 +56,7 @@ DEFAULT_LR = {"distilbert": 5e-5, "xlmr": 2e-5}
 MAX_LEN = 128
 USE_AMP = DEVICE.type == "cuda"
 TR_SIZES = [100, 500, None]                      # None = Türkçe train'in tamamı
-TR_EPOCHS = {100: 20, 500: 10, None: 5}
+TR_EPOCHS = {100: 20, 500: 30, None: 15}        # ilk sürüm 20/10/5 idi: 500 ve tümünde yalnızca-TR model sınıra takıldı
 TR_BATCH, TR_PATIENCE = 16, 3
 
 

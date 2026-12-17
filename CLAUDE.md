@@ -150,7 +150,7 @@ saglik_tr, elektrik_kaynagi, lojistik.
     (`turkish / zeroshot_from_appen_*`, eşik İngilizce val'de). Model `models/xlmr_appen_common/`.
   - `turkish --init pretrained` (model adı `xlmr`) veya `--init models/xlmr_appen_common` (`xlmr_from_appen`):
     Türkçe n=100/500/tümü (`--tr-size`), setting `tr_n{100,500,all}_*`, eşik Türkçe val'de. Batch 16, sabır 3,
-    en fazla epoch n=100 -> 20, 500 -> 10, tümü -> 5 (az veride yeterli adım olsun diye).
+    en fazla epoch n=100 -> 20, 500 -> 30, tümü -> 15 (ilk koşuda 20/10/5 idi, yetersiz kaldı).
   - Tek tohum (42); n=100/500 alt örneklemi `subsample` ile taban modelinkiyle aynı.
   Modeller `save_pretrained` + `labels_thresholds.json` (Gradio için). Notebook'lar: `05_distilbert_colab.ipynb`,
   `06_xlmr_colab.ipynb` (deney 1-3 + öğrenme eğrisi grafiği `reports/figures/learning_curve_tr.png`).
@@ -282,8 +282,13 @@ Bulgular:
    Appen'deki kavramdan farklı. Depremin ana ihtiyacını zero-shot model kaçırıyor -> raporda tartışılacak.
 2. **EN -> TR her veri boyutunda en iyi:** n=100'de 0,585 (TF-IDF 0,462, XLM-R TR 0,266); tümünde 0,891 (TF-IDF 0,829).
    EN -> TR 500 örnekle (0,674), yalnızca Türkçe XLM-R'ın 5.595 örnekle ulaştığı skoru (0,626) geçiyor (~11 kat az veri).
-3. **Yalnızca Türkçe XLM-R her boyutta TF-IDF'in altında.** Olası nedenler: 278 M parametre az veriyle kararsız, sınırlı adım
-   (en fazla 20/10/5 epoch). Yetersiz eğitim olup olmadığı epoch geçmişinden kontrol edilmeli (en iyi epoch = son epoch mu?).
+3. **Yalnızca Türkçe XLM-R her boyutta TF-IDF'in altında. KONTROL EDİLDİ: n=500 ve tümünde yetersiz eğitilmiş.**
+   Epoch geçmişi (val makro kesinlik): n=500 en iyi 10/10 = sınır, hızla yükseliyordu (0,353 -> 0,381 -> 0,401);
+   tümü 5/5 = sınır, hâlâ yükseliyordu (0,599 -> 0,612). EN->TR n=500 9/10 (doymuş), tümü 5/5 (0,873 -> 0,876, neredeyse doymuş).
+   n=100'de ikisi de sınırdan önce durdu: yalnızca-TR 15/18'de neredeyse hiç öğrenmedi (0,22 -> 0,25), EN->TR 6/9.
+   -> Sınırlar 20/30/15'e çıkarıldı; n=500 ve tümü **iki model için de** yeniden eğitilecek (notebook 06, 9-10. bölüm).
+   Yukarıdaki tabloda n=500 ve tümü satırları **eski sınırla**; yeniden eğitimden sonra güncellenmeli, "11 kat az veri"
+   iddiası yeniden eğitim sonucuna göre kurulmalı. n=100 sonucu geçerli: 278 M parametreli model 100 örnekle sıfırdan öğrenemiyor.
    Uyarı: EN -> TR'nin avantajının bir kısmı "İngilizce bilgi" değil "sınıflandırma katmanı ve ağ zaten ısınmış" olabilir;
    zero-shot'ın 0,30 / AUC 0,74 vermesi gerçek diller arası bilgi aktarımı olduğunu gösteriyor.
 4. **Kalibrasyon:** EN -> TR'de eşik 0,5 ile ayarlı eşik neredeyse aynı (n=100: 0,550 / 0,585; tümü 0,898 / 0,891);
@@ -301,7 +306,7 @@ Bulgular:
    DistilBERT HumAID (notebook 05, 7-8. bölüm): ödev şartı değil, **isteğe bağlı, en sona bırakıldı** (Colab GPU süresi
    XLM-R'a ayrıldı). Yapılmazsa raporda "zaman kısıtı nedeniyle DistilBERT yalnızca Appen'de" denir.
 6. ✅ XLM-R: İngilizce -> Türkçe zero-shot + öğrenme eğrisi (Colab) — katkımız. "Bulunmamış nokta" şartı tamam.
-   İsteğe bağlı sağlamlaştırma: yalnızca-TR XLM-R'ın yetersiz eğitilip eğitilmediğini kontrol; n=100/500 için 3 tohum.
+   **Bekleyen:** n=500 ve tümü yeni epoch sınırlarıyla yeniden eğitim (notebook 06, 9. bölüm). İsteğe bağlı: n=100/500 için 3 tohum.
 7. Gradio uygulaması (kategori + güven skoru + "emin değilim" eşiği), rapor ve sunum
 
 ## Lisans / etik notu
